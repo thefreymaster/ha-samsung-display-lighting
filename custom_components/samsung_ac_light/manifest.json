@@ -1,0 +1,12 @@
+{
+  "domain": "samsung_ac_light",
+  "name": "Samsung AC Display Light",
+  "after_dependencies": ["smartthings"],
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "version": "1.0.0"
+}

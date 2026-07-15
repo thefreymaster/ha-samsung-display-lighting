@@ -1,0 +1,14 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Samsung AC Display Light",
+        "description": "Uses the credentials from your existing SmartThings integration. Press Submit to discover Samsung air conditioners and create a display light entity for each one."
+      }
+    },
+    "abort": {
+      "already_configured": "Already configured — one instance covers all your ACs.",
+      "smartthings_required": "Set up the official SmartThings integration first."
+    }
+  }
+}
