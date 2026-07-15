@@ -21,11 +21,21 @@ practical anymore). The official SmartThings integration must be set up first.
 
 ## Install
 
-1. Copy the `samsung_ac_light` folder into `<config>/custom_components/`
+### HACS (recommended)
+
+1. HACS → three-dot menu → **Custom repositories** → add
+   `https://github.com/thefreymaster/ha-samsung-display-lighting`,
+   type **Integration**.
+2. Search HACS for "Samsung AC Display Light" and install it.
+3. Restart Home Assistant.
+4. Settings → Devices & Services → Add Integration → "Samsung AC Display Light".
+5. One `light.<ac_name>_display_light` entity is created per discovered AC.
+
+### Manual
+
+1. Copy `custom_components/samsung_ac_light/` into `<config>/custom_components/`
    (final path: `<config>/custom_components/samsung_ac_light/manifest.json`).
-2. Restart Home Assistant.
-3. Settings → Devices & Services → Add Integration → "Samsung AC Display Light".
-4. One `light.<ac_name>_display_light` entity is created per discovered AC.
+2. Continue from step 3 above.
 
 State is polled every 30 seconds; toggles update optimistically and are
 verified ~5 seconds after each command.
