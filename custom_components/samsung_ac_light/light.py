@@ -53,11 +53,11 @@ class SamsungAcDisplayLight(
 
     @property
     def is_on(self) -> bool | None:
-        return (self.coordinator.data or {}).get(self._device_id)
+        return (self.coordinator.data or {}).get(self._device_id, {}).get("light")
 
     @property
     def assumed_state(self) -> bool:
-        return (self.coordinator.data or {}).get(self._device_id) is None
+        return self.is_on is None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.coordinator.async_set_light(self._device_id, True)

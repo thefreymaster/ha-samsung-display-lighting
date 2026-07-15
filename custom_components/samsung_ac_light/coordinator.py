@@ -36,10 +36,16 @@ _LOGGER = logging.getLogger(__name__)
 PAYLOAD_DISPLAY_ON = "Light_Off"
 PAYLOAD_DISPLAY_OFF = "Light_On"
 
+# Beeper payloads are NOT inverted.
+PAYLOAD_SOUND_ON = "Volume_100"
+PAYLOAD_SOUND_OFF = "Volume_Mute"
+
 SCAN_INTERVAL = timedelta(seconds=30)
 
+type DeviceState = dict[str, bool | None]  # keys: "light", "sound"
 
-class SamsungAcLightCoordinator(DataUpdateCoordinator[dict[str, bool | None]]):
+
+class SamsungAcLightCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
     """Polls display-light state for all discovered Samsung ACs."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -104,8 +110,8 @@ class SamsungAcLightCoordinator(DataUpdateCoordinator[dict[str, bool | None]]):
         self.devices = devices
         _LOGGER.debug("Discovered %d Samsung AC device(s)", len(devices))
 
-    async def _async_update_data(self) -> dict[str, bool | None]:
-        results: dict[str, bool | None] = {}
+    async def _async_update_data(self) -> dict[str, DeviceState]:
+        results: dict[str, DeviceState] = {}
         for device_id in self.devices:
             try:
                 status = await self._request(
@@ -115,11 +121,21 @@ class SamsungAcLightCoordinator(DataUpdateCoordinator[dict[str, bool | None]]):
                 raise
             except Exception as err:  # noqa: BLE001
                 raise UpdateFailed(f"Error fetching status: {err}") from err
-            results[device_id] = self._parse_light_state(status)
+            results[device_id] = {
+                "light": self._parse_light_state(status),
+                "sound": self._parse_sound_state(status),
+            }
         return results
 
     @staticmethod
-    def _parse_light_state(status: dict[str, Any]) -> bool | None:
+    def _execute_options(status: dict[str, Any]) -> list[str]:
+        """Options list from the last reported "execute" payload."""
+        value = status.get("execute", {}).get("data", {}).get("value") or {}
+        payload = value.get("payload") or {}
+        return payload.get("x.com.samsung.da.options") or []
+
+    @classmethod
+    def _parse_light_state(cls, status: dict[str, Any]) -> bool | None:
         """Extract display light state from a component status payload."""
         # Preferred: the (read-only) lighting capability reports true state.
         lighting = (
@@ -130,19 +146,42 @@ class SamsungAcLightCoordinator(DataUpdateCoordinator[dict[str, bool | None]]):
         if lighting in ("on", "off"):
             return lighting == "on"
 
-        # Fallback: inspect the last reported "execute" payload.
-        value = status.get("execute", {}).get("data", {}).get("value") or {}
-        payload = value.get("payload") or {}
-        options = payload.get("x.com.samsung.da.options") or []
+        options = cls._execute_options(status)
         if PAYLOAD_DISPLAY_OFF in options:
             return False
         if PAYLOAD_DISPLAY_ON in options:
             return True
         return None
 
+    @classmethod
+    def _parse_sound_state(cls, status: dict[str, Any]) -> bool | None:
+        """Extract beeper state from a component status payload."""
+        # Preferred: audioVolume reports 0 when muted.
+        volume = status.get("audioVolume", {}).get("volume", {}).get("value")
+        if isinstance(volume, (int, float)):
+            return volume > 0
+
+        options = cls._execute_options(status)
+        if PAYLOAD_SOUND_OFF in options:
+            return False
+        if PAYLOAD_SOUND_ON in options:
+            return True
+        return None
+
     async def async_set_light(self, device_id: str, turn_on: bool) -> None:
-        """Send the (inverted) execute command, update optimistically, then verify."""
+        """Set the display light (payloads inverted — see module docstring)."""
         option = PAYLOAD_DISPLAY_ON if turn_on else PAYLOAD_DISPLAY_OFF
+        await self._async_send_option(device_id, "light", option, turn_on)
+
+    async def async_set_sound(self, device_id: str, turn_on: bool) -> None:
+        """Mute or unmute the beeper."""
+        option = PAYLOAD_SOUND_ON if turn_on else PAYLOAD_SOUND_OFF
+        await self._async_send_option(device_id, "sound", option, turn_on)
+
+    async def _async_send_option(
+        self, device_id: str, key: str, option: str, state: bool
+    ) -> None:
+        """Send an execute command, update optimistically, then verify."""
         body = {
             "commands": [
                 {
@@ -160,7 +199,8 @@ class SamsungAcLightCoordinator(DataUpdateCoordinator[dict[str, bool | None]]):
 
         # Optimistic state so the toggle doesn't snap back in the UI.
         if self.data is not None:
-            self.data = {**self.data, device_id: turn_on}
+            device_state = {**self.data.get(device_id, {}), key: state}
+            self.data = {**self.data, device_id: device_state}
             self.async_update_listeners()
 
         async def _verify_later() -> None:

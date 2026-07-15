@@ -2,7 +2,8 @@
 
 Exposes the LED display of Samsung SmartThings air conditioners as a Home
 Assistant `light` entity, so it can be automated (e.g. turn the display off
-at bedtime, or re-disable it after a power outage).
+at bedtime, or re-disable it after a power outage). Also exposes the beeper
+as a `switch` entity ("Sounds"), so confirmation beeps can be muted.
 
 ## Why
 
@@ -29,7 +30,8 @@ practical anymore). The official SmartThings integration must be set up first.
 2. Search HACS for "Samsung AC Display Light" and install it.
 3. Restart Home Assistant.
 4. Settings → Devices & Services → Add Integration → "Samsung AC Display Light".
-5. One `light.<ac_name>_display_light` entity is created per discovered AC.
+5. Per discovered AC: one `light.<ac_name>_display_light` entity and one
+   `switch.<ac_name>_sounds` entity.
 
 ### Manual
 
